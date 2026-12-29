@@ -44,7 +44,9 @@
 
       <div class="hud-meta">
         <span id="best-badge" class="badge badge-gold tabular hidden" title="Personal best completion time">Best --:--</span>
+        <span id="medal-target" class="badge medal-target tabular" title="Current speedrun medal pace">🥇 ≤04:00</span>
         <span id="elapsed-timer" class="timer tabular" title="Elapsed time">00:00</span>
+        <button id="btn-terrain" class="btn btn-ghost" type="button" title="Toggle random Island Terrain Modifiers (starts a new run)">Terrain: On</button>
         <button id="btn-idle" class="btn btn-ghost" type="button" title="Keep earning resources while this tab is in the background">Idle: On</button>
         <button id="btn-mute" class="btn btn-ghost" type="button" title="Toggle sound effects">SFX: On</button>
         <button id="btn-reset" class="btn btn-ghost" type="button" title="Reset current run">Reset</button>
@@ -99,8 +101,9 @@
     <div class="modal">
       <p class="modal-kicker">COLOSSUS COMPLETE</p>
       <h2 id="victory-title">Victory Over the Aegean</h2>
+      <div id="victory-medal" class="victory-medal">🥇 Gold Laurel</div>
       <p id="victory-record-banner" class="record-banner hidden">New Personal Best Time!</p>
-      <p class="modal-sub">The Sun Crown gleams above the harbor of Rhodes.</p>
+      <p class="modal-sub">🥇 ≤04:00 &nbsp;•&nbsp; 🥈 ≤05:30 &nbsp;•&nbsp; 🥉 Complete</p>
       <div class="victory-stats">
         <div class="stat-box">
           <span class="stat-label">Completion Time</span>

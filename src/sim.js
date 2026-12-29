@@ -7,6 +7,7 @@ import {
   INSPIRE_COOLDOWN_SEC,
   INSPIRE_EMPTY_TIMBER,
   RESOURCES,
+  TERRAINS,
   TILE_COUNT,
   WONDER_STAGES,
 } from './data.js';
@@ -90,10 +91,14 @@ function addResources(resources, delta) {
 
 export function calcTileRate(state, index) {
   const buildingId = state.grid[index];
+  const terrainId = Array.isArray(state.terrain) ? state.terrain[index] : null;
+  const terrainDef = terrainId && TERRAINS[terrainId] ? TERRAINS[terrainId] : null;
+
   if (!buildingId || !BUILDINGS[buildingId]) {
     return {
       index,
       buildingId: null,
+      terrainId: terrainDef ? terrainDef.id : null,
       baseRate: emptyResources(),
       bonusPct: 0,
       multiplier: 1,
@@ -127,9 +132,10 @@ export function calcTileRate(state, index) {
       if (n.id === 'lumber_camp') {
         bonusPct += 25;
         bonuses.push({
+          kind: 'adjacency',
           sourceIndex: n.index,
           sourceId: n.id,
-          label: 'Adj Lumber Camp',
+          label: 'Lumber Camp',
           pct: 25,
         });
       }
@@ -139,9 +145,10 @@ export function calcTileRate(state, index) {
     if (adjLumber) {
       bonusPct += 50;
       bonuses.push({
+        kind: 'adjacency',
         sourceIndex: adjLumber.index,
         sourceId: adjLumber.id,
-        label: 'Adj Lumber Camp (≥1)',
+        label: 'Lumber Camp',
         pct: 50,
       });
     }
@@ -150,9 +157,10 @@ export function calcTileRate(state, index) {
       if (n.id === 'quarry') {
         bonusPct += 50;
         bonuses.push({
+          kind: 'adjacency',
           sourceIndex: n.index,
           sourceId: n.id,
-          label: 'Adj Quarry',
+          label: 'Quarry',
           pct: 50,
         });
       }
@@ -164,34 +172,57 @@ export function calcTileRate(state, index) {
     if (n.id === 'aqueduct') {
       bonusPct += 50;
       bonuses.push({
+        kind: 'aura',
         sourceIndex: n.index,
         sourceId: n.id,
-        label: 'Adj Aqueduct',
+        label: 'Aqueduct Aura',
         pct: 50,
       });
     }
     if (n.id === 'oracle' && buildingId === 'temple') {
       bonusPct += 100;
       bonuses.push({
+        kind: 'aura',
         sourceIndex: n.index,
         sourceId: n.id,
-        label: 'Adj Oracle',
+        label: 'Oracle Aura',
         pct: 100,
       });
     }
   }
 
-  const multiplier = 1 + bonusPct / 100;
+  // Terrain modifier (additive +50% on matching produced resource)
+  const terrainBonusByRes = emptyResources();
+  if (terrainDef && baseRate[terrainDef.resource] > 0) {
+    terrainBonusByRes[terrainDef.resource] = terrainDef.bonusPct;
+    bonuses.push({
+      kind: 'terrain',
+      sourceIndex: index,
+      sourceId: terrainDef.id,
+      resource: terrainDef.resource,
+      label: terrainDef.name,
+      pct: terrainDef.bonusPct,
+    });
+  }
+
   const rate = emptyResources();
   for (const res of RESOURCES) {
-    rate[res] = baseRate[res] * multiplier;
+    const resMultiplier = 1 + (bonusPct + terrainBonusByRes[res]) / 100;
+    rate[res] = baseRate[res] * resMultiplier;
   }
+
+  // Effective display bonusPct: universal bonus + terrain bonus if active
+  const activeTerrainPct =
+    terrainDef && baseRate[terrainDef.resource] > 0 ? terrainDef.bonusPct : 0;
+  const totalDisplayBonusPct = bonusPct + activeTerrainPct;
+  const multiplier = 1 + totalDisplayBonusPct / 100;
 
   return {
     index,
     buildingId,
+    terrainId: terrainDef ? terrainDef.id : null,
     baseRate,
-    bonusPct,
+    bonusPct: totalDisplayBonusPct,
     multiplier,
     rate,
     bonuses,

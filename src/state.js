@@ -1,19 +1,51 @@
-import { BUILDINGS, INITIAL_RESOURCES, TILE_COUNT } from './data.js';
+import {
+  BUILDINGS,
+  INITIAL_RESOURCES,
+  MEDAL_TIERS,
+  TERRAIN_ORDER,
+  TERRAINS,
+  TILE_COUNT,
+} from './data.js';
 
 export const STORAGE_KEY = 'helios-grid-m1-save';
 export const RECORDS_KEY = 'helios-grid-records';
 
+const MEDAL_RANK = { bronze: 1, silver: 2, gold: 3 };
+
+export function getMedalForTime(elapsedSec) {
+  for (const tier of MEDAL_TIERS) {
+    if (elapsedSec <= tier.maxSec) return tier;
+  }
+  return MEDAL_TIERS[MEDAL_TIERS.length - 1];
+}
+
+export function generateIslandTerrain(rng = Math.random) {
+  const terrain = Array(TILE_COUNT).fill(null);
+  const indices = Array.from({ length: TILE_COUNT }, (_, i) => i);
+  for (let i = indices.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    [indices[i], indices[j]] = [indices[j], indices[i]];
+  }
+  TERRAIN_ORDER.forEach((terrainId, idx) => {
+    terrain[indices[idx]] = terrainId;
+  });
+  return terrain;
+}
+
 export function loadRecords(storage = globalThis.localStorage) {
-  const defaults = { wins: 0, bestTimeSec: null, fewestRemodels: null };
+  const defaults = { wins: 0, bestTimeSec: null, fewestRemodels: null, bestMedal: null };
   if (!storage) return defaults;
   try {
     const raw = storage.getItem(RECORDS_KEY);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw);
+    const bestTimeSec = Number.isFinite(parsed?.bestTimeSec) ? Math.max(0, parsed.bestTimeSec) : null;
+    const derivedMedal = bestTimeSec !== null ? getMedalForTime(bestTimeSec).id : null;
     return {
       wins: Number.isInteger(parsed?.wins) ? Math.max(0, parsed.wins) : 0,
-      bestTimeSec: Number.isFinite(parsed?.bestTimeSec) ? Math.max(0, parsed.bestTimeSec) : null,
+      bestTimeSec,
       fewestRemodels: Number.isInteger(parsed?.fewestRemodels) ? Math.max(0, parsed.fewestRemodels) : null,
+      bestMedal: parsed?.bestMedal && MEDAL_RANK[parsed.bestMedal] ? parsed.bestMedal : derivedMedal,
     };
   } catch {
     return defaults;
@@ -23,6 +55,11 @@ export function loadRecords(storage = globalThis.localStorage) {
 export function recordVictory(state, storage = globalThis.localStorage) {
   const prev = loadRecords(storage);
   const isNewBestTime = prev.bestTimeSec === null || state.elapsedSec < prev.bestTimeSec;
+  const runMedal = getMedalForTime(state.elapsedSec);
+  const bestMedal =
+    !prev.bestMedal || MEDAL_RANK[runMedal.id] > MEDAL_RANK[prev.bestMedal]
+      ? runMedal.id
+      : prev.bestMedal;
   const next = {
     wins: prev.wins + 1,
     bestTimeSec: isNewBestTime ? state.elapsedSec : prev.bestTimeSec,
@@ -30,6 +67,7 @@ export function recordVictory(state, storage = globalThis.localStorage) {
       prev.fewestRemodels === null
         ? state.stats.demolishes
         : Math.min(prev.fewestRemodels, state.stats.demolishes),
+    bestMedal,
   };
   if (storage) {
     try {
@@ -38,13 +76,20 @@ export function recordVictory(state, storage = globalThis.localStorage) {
       // Ignore storage errors
     }
   }
-  return { records: next, isNewBestTime };
+  return { records: next, isNewBestTime, medal: runMedal };
 }
 
-export function createInitialState() {
+export function createInitialState(options = {}) {
+  const terrain = Array.isArray(options.terrain) && options.terrain.length === TILE_COUNT
+    ? options.terrain.slice()
+    : options.withTerrain
+      ? generateIslandTerrain(options.rng)
+      : Array(TILE_COUNT).fill(null);
+
   return {
     resources: { ...INITIAL_RESOURCES },
     grid: Array(TILE_COUNT).fill(null),
+    terrain,
     age: 1,
     wonderStage: 0,
     elapsedSec: 0,
@@ -71,6 +116,10 @@ function sanitizeState(raw) {
     ? raw.grid.map((id) => (typeof id === 'string' && BUILDINGS[id] ? id : null))
     : base.grid;
 
+  const terrain = Array.isArray(raw.terrain) && raw.terrain.length === TILE_COUNT
+    ? raw.terrain.map((id) => (typeof id === 'string' && TERRAINS[id] ? id : null))
+    : base.terrain;
+
   const tileCooldowns = Array.isArray(raw.tileCooldowns) && raw.tileCooldowns.length === TILE_COUNT
     ? raw.tileCooldowns.map((cd) => (Number.isFinite(cd) ? Math.max(0, cd) : 0))
     : base.tileCooldowns;
@@ -95,6 +144,7 @@ function sanitizeState(raw) {
   return {
     resources,
     grid,
+    terrain,
     age,
     wonderStage,
     elapsedSec,
@@ -109,6 +159,7 @@ export function saveState(state, storage = globalThis.localStorage) {
     const payload = {
       resources: state.resources,
       grid: state.grid,
+      terrain: state.terrain || Array(TILE_COUNT).fill(null),
       age: state.age,
       wonderStage: state.wonderStage,
       elapsedSec: state.elapsedSec,
@@ -122,18 +173,18 @@ export function saveState(state, storage = globalThis.localStorage) {
   }
 }
 
-export function loadState(storage = globalThis.localStorage) {
-  if (!storage) return createInitialState();
+export function loadState(storage = globalThis.localStorage, fallbackOptions = {}) {
+  if (!storage) return createInitialState(fallbackOptions);
   try {
     const raw = storage.getItem(STORAGE_KEY);
-    if (!raw) return createInitialState();
+    if (!raw) return createInitialState(fallbackOptions);
     return sanitizeState(JSON.parse(raw));
   } catch {
-    return createInitialState();
+    return createInitialState(fallbackOptions);
   }
 }
 
-export function resetState(storage = globalThis.localStorage) {
+export function resetState(storage = globalThis.localStorage, options = {}) {
   if (storage) {
     try {
       storage.removeItem(STORAGE_KEY);
@@ -141,5 +192,5 @@ export function resetState(storage = globalThis.localStorage) {
       // Ignore storage errors in restricted environments
     }
   }
-  return createInitialState();
+  return createInitialState(options);
 }

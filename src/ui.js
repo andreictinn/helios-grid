@@ -5,8 +5,10 @@ import {
   BUILDINGS,
   INSPIRE_COOLDOWN_SEC,
   INSPIRE_EMPTY_TIMBER,
+  MEDAL_TIERS,
   RESOURCE_META,
   RESOURCES,
+  TERRAINS,
   TILE_COUNT,
   WONDER_STAGES,
 } from './data.js';
@@ -20,6 +22,7 @@ import {
   isVictory,
   previewBuildImpact,
 } from './sim.js';
+import { getMedalForTime } from './state.js';
 
 function formatTime(totalSec) {
   if (!Number.isFinite(totalSec)) return '--:--';
@@ -68,18 +71,42 @@ function renderCostHtml(cost, resources) {
   return `<div class="cost-line">${tags.join('')}</div>`;
 }
 
-function formatPreviewSummary(impact) {
-  if (!impact) return { text: '', neutral: true };
+function renderPreviewChips(impact) {
+  if (!impact) return '';
   const net = formatRateCompact(impact.totalDelta);
   if (!net) {
-    return { text: 'Place next to buildings for output', neutral: true };
+    return `<span class="build-preview neutral">Needs adj buildings</span>`;
   }
-  const extra = impact.boostedNeighbors > 0
-    ? ` (boosts ${impact.boostedNeighbors} adj)`
-    : impact.tileInfo.bonusPct > 0
-      ? ` (+${impact.tileInfo.bonusPct}% syn)`
-      : '';
-  return { text: `Net ${net}${extra}`, neutral: false };
+
+  const chips = [];
+  const terrainBonus = impact.tileInfo.bonuses.find((b) => b.kind === 'terrain');
+  const adjPct = impact.tileInfo.bonuses
+    .filter((b) => b.kind !== 'terrain')
+    .reduce((sum, b) => sum + b.pct, 0);
+
+  if (terrainBonus) {
+    chips.push(`<span class="mod-chip chip-terrain">Terrain +${terrainBonus.pct}%</span>`);
+  }
+  if (adjPct > 0) {
+    chips.push(`<span class="mod-chip chip-adj">Adj +${adjPct}%</span>`);
+  }
+  if (impact.boostedNeighbors > 0) {
+    chips.push(
+      `<span class="mod-chip chip-aura">Boosts ${impact.boostedNeighbors} adj</span>`
+    );
+  }
+
+  return `
+    <div class="mod-chips">
+      <span class="build-preview tabular">${net}</span>
+      ${chips.join('')}
+    </div>
+  `;
+}
+
+function getMedalIconById(medalId) {
+  const found = MEDAL_TIERS.find((m) => m.id === medalId);
+  return found ? found.icon : '';
 }
 
 export function createUI(callbacks) {
@@ -92,7 +119,9 @@ export function createUI(callbacks) {
     rateMarble: document.getElementById('rate-marble'),
     rateFavor: document.getElementById('rate-favor'),
     bestBadge: document.getElementById('best-badge'),
+    medalTarget: document.getElementById('medal-target'),
     elapsedTimer: document.getElementById('elapsed-timer'),
+    btnTerrain: document.getElementById('btn-terrain'),
     btnIdle: document.getElementById('btn-idle'),
     btnMute: document.getElementById('btn-mute'),
     btnReset: document.getElementById('btn-reset'),
@@ -103,6 +132,7 @@ export function createUI(callbacks) {
     wonderBody: document.getElementById('wonder-body'),
     inspectorContent: document.getElementById('inspector-content'),
     victoryOverlay: document.getElementById('victory-overlay'),
+    victoryMedal: document.getElementById('victory-medal'),
     victoryRecordBanner: document.getElementById('victory-record-banner'),
     statTime: document.getElementById('stat-time'),
     statBest: document.getElementById('stat-best'),
@@ -132,6 +162,7 @@ export function createUI(callbacks) {
         <span class="tile-idx tabular">${i + 1}</span>
         <span class="tile-bonus tabular hidden-vis"></span>
       </div>
+      <span class="tile-terrain hidden-vis"></span>
       <div class="tile-plaque">
         <div class="tile-code">Open Plot</div>
         <div class="tile-rate tabular">Click to inspect</div>
@@ -162,6 +193,13 @@ export function createUI(callbacks) {
     dom.cityGrid.appendChild(btn);
     tileEls.push(btn);
   }
+
+  dom.btnTerrain.addEventListener('click', () => {
+    const enabled = callbacks.onToggleTerrain();
+    updateTerrainButton(enabled);
+    lastInspectorKey = '';
+    lastWonderKey = '';
+  });
 
   dom.btnIdle.addEventListener('click', () => {
     const enabled = callbacks.onToggleIdle();
@@ -203,6 +241,10 @@ export function createUI(callbacks) {
       if (res?.ok) spawnTilePop(selectedTile, formatResourceDelta(res.gained) || 'Inspired');
     }
   });
+
+  function updateTerrainButton(enabled) {
+    dom.btnTerrain.textContent = enabled ? 'Terrain: On' : 'Terrain: Off';
+  }
 
   function updateIdleButton(enabled) {
     dom.btnIdle.textContent = enabled ? 'Idle: On' : 'Idle: Off';
@@ -278,16 +320,25 @@ export function createUI(callbacks) {
 
   function renderInspectorStructure(state, rates) {
     const buildingId = state.grid[selectedTile];
-    const key = `${selectedTile}|${buildingId}|${state.age}|${state.wonderStage}|${state.grid.join(',')}`;
+    const terrainId = Array.isArray(state.terrain) ? state.terrain[selectedTile] : null;
+    const terrainDef = terrainId && TERRAINS[terrainId] ? TERRAINS[terrainId] : null;
+    const terrainSig = Array.isArray(state.terrain) ? state.terrain.join(',') : '';
+    const key = `${selectedTile}|${buildingId}|${state.age}|${state.wonderStage}|${state.grid.join(',')}|${terrainSig}`;
     if (key === lastInspectorKey) return;
     lastInspectorKey = key;
+
+    const terrainBannerHtml = terrainDef
+      ? `<div class="terrain-banner terrain-${terrainDef.id}">
+           <span>${terrainDef.name}</span>
+           <span>${terrainDef.description}</span>
+         </div>`
+      : '';
 
     if (!buildingId) {
       const buildButtonsHtml = BUILDING_ORDER.map((id) => {
         const def = BUILDINGS[id];
         const locked = def.age > state.age;
         const impact = locked ? null : previewBuildImpact(state, selectedTile, id);
-        const preview = formatPreviewSummary(impact);
         return `
           <button
             type="button"
@@ -300,12 +351,12 @@ export function createUI(callbacks) {
                 <img class="mini-thumb" src="${BUILDING_IMAGES[id]}" alt="" />
                 <span>${def.name}</span>
               </span>
-              <span class="badge">${locked ? `Age ${def.age} Locked` : `Age ${def.age}`}</span>
+              <span class="badge">${locked ? `Age ${def.age}` : `A${def.age}`}</span>
             </div>
-            <div class="build-item-rule">${def.ruleText}</div>
+            <div class="build-item-rule">${def.shortRule || def.ruleText}</div>
             <div class="build-item-footer">
               <div class="build-item-cost" data-cost-for="${id}"></div>
-              ${locked ? '' : `<span class="build-preview tabular ${preview.neutral ? 'neutral' : ''}">${preview.text}</span>`}
+              ${locked ? '' : renderPreviewChips(impact)}
             </div>
           </button>
         `;
@@ -316,6 +367,7 @@ export function createUI(callbacks) {
           <div class="inspector-title">Plot #${selectedTile + 1} — Open Land</div>
           <span class="badge">Build or Inspire</span>
         </div>
+        ${terrainBannerHtml}
         <div class="action-row">
           <button id="btn-inspire" class="btn btn-primary flex-1" type="button">
             Inspire (+${INSPIRE_EMPTY_TIMBER} T)
@@ -356,12 +408,33 @@ export function createUI(callbacks) {
 
       const bonusItemsHtml = tileInfo.bonuses.length > 0
         ? `<ul class="breakdown-list">${tileInfo.bonuses
-            .map(
-              (b) =>
-                `<li>+${b.pct}% from ${b.label} (Plot #${b.sourceIndex + 1})</li>`
-            )
+            .map((b) => {
+              const kindClass =
+                b.kind === 'terrain'
+                  ? 'chip-terrain'
+                  : b.kind === 'aura'
+                    ? 'chip-aura'
+                    : 'chip-adj';
+              const kindLabel =
+                b.kind === 'terrain'
+                  ? 'Terrain'
+                  : b.kind === 'aura'
+                    ? 'Aura'
+                    : 'Adjacent';
+              const loc = b.kind === 'terrain' ? '' : ` (#${b.sourceIndex + 1})`;
+              const resTag = b.resource ? ` ${RESOURCE_META[b.resource].short}` : '';
+              return `
+                <li class="breakdown-item">
+                  <span class="breakdown-item-left">
+                    <span class="mod-chip ${kindClass}">${kindLabel}</span>
+                    <span>${b.label}${loc}</span>
+                  </span>
+                  <span class="breakdown-pct tabular">+${b.pct}%${resTag}</span>
+                </li>
+              `;
+            })
             .join('')}</ul>`
-        : `<div class="rule-note">No active adjacency bonuses yet.</div>`;
+        : `<div class="rule-note">No active modifiers on this plot yet.</div>`;
 
       dom.inspectorContent.innerHTML = `
         <div class="inspector-title-row">
@@ -371,19 +444,20 @@ export function createUI(callbacks) {
           </div>
           <span class="badge">Age ${def.age}</span>
         </div>
-        <p class="rule-note">${def.ruleText}</p>
+        ${terrainBannerHtml}
+        <p class="rule-note">${def.shortRule || def.ruleText}</p>
         <div class="breakdown-box">
           <div class="breakdown-row">
             <span>Base Output</span>
             <strong class="tabular">${formatRateCompact(tileInfo.baseRate) || 'None'}</strong>
           </div>
           <div class="breakdown-row">
-            <span>Additive Bonus</span>
+            <span>Active Modifiers (Additive)</span>
             <strong class="tabular">+${tileInfo.bonusPct}% (×${tileInfo.multiplier.toFixed(2)})</strong>
           </div>
           ${bonusItemsHtml}
           <div class="breakdown-row">
-            <span>Boosted Output</span>
+            <span>Final Output</span>
             <strong class="tabular">${formatRateCompact(tileInfo.rate) || 'Aura Only'}</strong>
           </div>
         </div>
@@ -471,11 +545,15 @@ export function createUI(callbacks) {
     dom.elapsedTimer.textContent = formatTime(state.elapsedSec);
 
     if (records && records.bestTimeSec !== null) {
-      dom.bestBadge.textContent = `Best ${formatTime(records.bestTimeSec)}`;
+      const bestIcon = getMedalIconById(records.bestMedal);
+      dom.bestBadge.textContent = `Best ${bestIcon ? `${bestIcon} ` : ''}${formatTime(records.bestTimeSec)}`;
       dom.bestBadge.classList.remove('hidden');
     } else {
       dom.bestBadge.classList.add('hidden');
     }
+
+    const paceMedal = getMedalForTime(state.elapsedSec);
+    dom.medalTarget.textContent = `${paceMedal.icon} ${paceMedal.label}`;
 
     // Compute hover synergy highlights
     let highlights = { receivesFrom: [], boosts: [] };
@@ -505,8 +583,19 @@ export function createUI(callbacks) {
       const imgEl = el.querySelector('.tile-bg-img');
       const codeEl = el.querySelector('.tile-code');
       const bonusEl = el.querySelector('.tile-bonus');
+      const terrainEl = el.querySelector('.tile-terrain');
       const rateEl = el.querySelector('.tile-rate');
       const cdBar = el.querySelector('.tile-cd-bar');
+
+      const terrainId = Array.isArray(state.terrain) ? state.terrain[i] : null;
+      const terrainDef = terrainId && TERRAINS[terrainId] ? TERRAINS[terrainId] : null;
+      if (terrainDef) {
+        terrainEl.textContent = terrainDef.shortLabel;
+        terrainEl.className = `tile-terrain terrain-${terrainDef.id}`;
+      } else {
+        terrainEl.textContent = '';
+        terrainEl.className = 'tile-terrain hidden-vis';
+      }
 
       if (lastTileBuildingIds[i] !== buildingId) {
         lastTileBuildingIds[i] = buildingId;
@@ -550,6 +639,8 @@ export function createUI(callbacks) {
     const won = isVictory(state);
     dom.victoryOverlay.classList.toggle('hidden', !won);
     if (won) {
+      const medal = meta.medal || getMedalForTime(state.elapsedSec);
+      dom.victoryMedal.textContent = `${medal.icon} ${medal.name}`;
       dom.statTime.textContent = formatTime(state.elapsedSec);
       dom.statBest.textContent = formatTime(records?.bestTimeSec ?? state.elapsedSec);
       dom.statBuilds.textContent = String(state.stats.builds);
@@ -558,5 +649,5 @@ export function createUI(callbacks) {
     }
   }
 
-  return { render, updateMuteButton, updateIdleButton };
+  return { render, updateMuteButton, updateIdleButton, updateTerrainButton };
 }

@@ -16,30 +16,33 @@ import {
 import { createUI } from './ui.js';
 
 const BG_IDLE_KEY = 'helios-grid-bg-idle';
+const TERRAIN_PREF_KEY = 'helios-grid-terrain-enabled';
 const SAVE_INTERVAL_SEC = 2;
 const MAX_DT_SEC = 0.25;
 const MAX_BG_CATCHUP_SEC = 3600;
 
-function loadBgIdlePref() {
+function loadBoolPref(key, fallback = true) {
   try {
-    const v = globalThis.localStorage?.getItem(BG_IDLE_KEY);
-    return v === null ? true : v === '1';
+    const v = globalThis.localStorage?.getItem(key);
+    return v === null ? fallback : v === '1';
   } catch {
-    return true;
+    return fallback;
   }
 }
 
 const audio = createAudio();
-let state = loadState();
+let terrainEnabled = loadBoolPref(TERRAIN_PREF_KEY, true);
+let state = loadState(globalThis.localStorage, { withTerrain: terrainEnabled });
 let records = loadRecords();
 let isNewBestTime = false;
-let bgIdleEnabled = loadBgIdlePref();
+let earnedMedal = null;
+let bgIdleEnabled = loadBoolPref(BG_IDLE_KEY, true);
 let lastFrameTime = performance.now();
 let lastWallTime = Date.now();
 let saveAccumulator = 0;
 
 function renderNow() {
-  ui.render(state, { records, isNewBestTime });
+  ui.render(state, { records, isNewBestTime, medal: earnedMedal });
 }
 
 const ui = createUI({
@@ -77,6 +80,7 @@ const ui = createUI({
         const rec = recordVictory(state);
         records = rec.records;
         isNewBestTime = rec.isNewBestTime;
+        earnedMedal = rec.medal;
         audio.playVictory();
       } else {
         audio.playWonderStage();
@@ -87,10 +91,25 @@ const ui = createUI({
     return result;
   },
   onReset() {
-    state = resetState();
+    state = resetState(globalThis.localStorage, { withTerrain: terrainEnabled });
     isNewBestTime = false;
+    earnedMedal = null;
     saveState(state);
     renderNow();
+  },
+  onToggleTerrain() {
+    terrainEnabled = !terrainEnabled;
+    try {
+      globalThis.localStorage?.setItem(TERRAIN_PREF_KEY, terrainEnabled ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+    state = resetState(globalThis.localStorage, { withTerrain: terrainEnabled });
+    isNewBestTime = false;
+    earnedMedal = null;
+    saveState(state);
+    renderNow();
+    return terrainEnabled;
   },
   onToggleIdle() {
     bgIdleEnabled = !bgIdleEnabled;
@@ -111,6 +130,7 @@ const ui = createUI({
   },
 });
 
+ui.updateTerrainButton(terrainEnabled);
 ui.updateIdleButton(bgIdleEnabled);
 ui.updateMuteButton(audio.isMuted());
 

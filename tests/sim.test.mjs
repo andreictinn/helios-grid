@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { BUILDINGS, WONDER_STAGES } from '../src/data.js';
-import { createInitialState } from '../src/state.js';
+import { createInitialState, generateIslandTerrain, getMedalForTime } from '../src/state.js';
 import {
   build,
   buildWonderStage,
@@ -269,4 +269,46 @@ test('previewBuildImpact projects exact self + neighbor deltas without mutating 
   approxEqual(impact.neighborDelta.favor, 0.3);
   approxEqual(impact.totalDelta.timber, 0.5);
   approxEqual(impact.totalDelta.favor, 0.3);
+});
+
+test('terrain modifiers add +50% to matching produced resource and stack additively', () => {
+  const state = createInitialState({
+    terrain: ['grove', 'vein', 'spring', null, null, null, null, null, null],
+  });
+  state.age = 3;
+
+  // Lumber Camp on Sacred Grove (+50% T) adjacent to Lumber Camp at tile 3 (+25% T) -> +75% = 1.75 T/s
+  state.grid[0] = 'lumber_camp';
+  state.grid[3] = 'lumber_camp';
+  const lcOnGrove = calcTileRate(state, 0);
+  assert.equal(lcOnGrove.bonusPct, 75);
+  approxEqual(lcOnGrove.rate.timber, 1.75);
+
+  // Quarry on Oracle Spring (Favor terrain) gets 0% terrain bonus
+  state.grid[2] = 'quarry';
+  const qrOnSpring = calcTileRate(state, 2);
+  assert.equal(qrOnSpring.bonusPct, 0);
+  approxEqual(qrOnSpring.rate.marble, 0.8);
+
+  // Agora on Marble Vein (tile 1) adjacent to LC (0) and QR (2) -> 2 unique types
+  // Base = (2.0 T, 1.6 M, 1.0 F); Marble Vein boosts ONLY Marble by +50% -> (2.0 T, 2.4 M, 1.0 F)
+  state.grid[1] = 'agora';
+  const agOnVein = calcTileRate(state, 1);
+  approxEqual(agOnVein.rate.timber, 2.0);
+  approxEqual(agOnVein.rate.marble, 2.4);
+  approxEqual(agOnVein.rate.favor, 1.0);
+
+  // generateIslandTerrain places 1 of each terrain on 3 distinct plots
+  const generated = generateIslandTerrain();
+  assert.equal(generated.length, 9);
+  assert.equal(generated.filter(Boolean).length, 3);
+  assert.deepEqual(generated.filter(Boolean).sort(), ['grove', 'spring', 'vein']);
+});
+
+test('speedrun medal tiers award Gold, Silver, and Bronze based on elapsed time', () => {
+  assert.equal(getMedalForTime(180).id, 'gold');
+  assert.equal(getMedalForTime(240).id, 'gold');
+  assert.equal(getMedalForTime(241).id, 'silver');
+  assert.equal(getMedalForTime(330).id, 'silver');
+  assert.equal(getMedalForTime(331).id, 'bronze');
 });

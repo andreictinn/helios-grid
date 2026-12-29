@@ -396,6 +396,42 @@ html, body {
   visibility: hidden;
 }
 
+.tile-terrain {
+  position: relative;
+  z-index: 2;
+  align-self: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  white-space: nowrap;
+}
+
+.tile-terrain.terrain-grove {
+  background: rgba(34, 96, 44, 0.92);
+  color: #e4ffea;
+  border-color: #8cf0a1;
+}
+
+.tile-terrain.terrain-vein {
+  background: rgba(70, 82, 96, 0.92);
+  color: #f3f7fc;
+  border-color: #d6e2f0;
+}
+
+.tile-terrain.terrain-spring {
+  background: rgba(140, 96, 16, 0.92);
+  color: #fff3c4;
+  border-color: #ffe078;
+}
+
+.tile-terrain.hidden-vis {
+  visibility: hidden;
+}
+
 .tile-plaque {
   position: relative;
   z-index: 2;
@@ -761,6 +797,92 @@ html, body {
   font-weight: 500;
 }
 
+.mod-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.mod-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+
+.mod-chip.chip-terrain {
+  background: rgba(168, 114, 24, 0.16);
+  border-color: rgba(168, 114, 24, 0.5);
+  color: #6b4208;
+}
+
+.mod-chip.chip-adj {
+  background: rgba(38, 107, 56, 0.15);
+  border-color: rgba(38, 107, 56, 0.45);
+  color: #195228;
+}
+
+.mod-chip.chip-aura {
+  background: rgba(24, 104, 152, 0.14);
+  border-color: rgba(24, 104, 152, 0.45);
+  color: #104b6e;
+}
+
+.terrain-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 9px;
+  border-radius: 7px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  border: 1.5px solid;
+}
+
+.terrain-banner.terrain-grove {
+  background: rgba(38, 107, 56, 0.14);
+  border-color: rgba(38, 107, 56, 0.45);
+  color: #184f26;
+}
+
+.terrain-banner.terrain-vein {
+  background: rgba(70, 82, 96, 0.14);
+  border-color: rgba(70, 82, 96, 0.45);
+  color: #2c3847;
+}
+
+.terrain-banner.terrain-spring {
+  background: rgba(196, 138, 28, 0.18);
+  border-color: rgba(166, 114, 20, 0.55);
+  color: #5c3a06;
+}
+
+.medal-target {
+  background: rgba(255, 226, 150, 0.16);
+  border-color: rgba(224, 181, 90, 0.6);
+  color: #fce297;
+}
+
+.victory-medal {
+  display: inline-block;
+  align-self: center;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fff1bd, #d9a843);
+  border: 2px solid #754e10;
+  color: #2b1806;
+  font-family: Georgia, serif;
+  font-size: 1.05rem;
+  font-weight: 800;
+  box-shadow: 0 3px 10px rgba(84, 52, 10, 0.25);
+}
+
 .cost-line {
   display: flex;
   gap: 6px;
@@ -791,14 +913,32 @@ html, body {
 
 .breakdown-list {
   list-style: none;
-  padding-left: 8px;
-  border-left: 2.5px solid var(--ok);
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  color: #1e592d;
-  font-weight: 600;
-  font-size: 0.78rem;
+  gap: 4px;
+  font-size: 0.76rem;
+}
+
+.breakdown-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgba(255, 250, 236, 0.55);
+  border: 1px solid rgba(110, 77, 30, 0.22);
+}
+
+.breakdown-item-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.breakdown-pct {
+  font-weight: 800;
+  color: var(--ok);
 }
 
 /* Buttons */
