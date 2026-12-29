@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Helios Grid</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top HUD -->
+    <header class="hud">
+      <div class="hud-brand">
+        <div class="brand-mark" aria-hidden="true">☀</div>
+        <div>
+          <h1>HELIOS GRID</h1>
+          <span id="age-badge" class="badge">Age I — Settlement</span>
+        </div>
+      </div>
+
+      <div class="hud-resources" aria-label="Resources">
+        <div class="res-pill" data-res="timber">
+          <span class="res-dot res-timber">T</span>
+          <div class="res-values">
+            <span id="res-timber" class="res-amount tabular">15.0</span>
+            <span id="rate-timber" class="res-rate tabular">+0.0/s</span>
+          </div>
+        </div>
+        <div class="res-pill" data-res="marble">
+          <span class="res-dot res-marble">M</span>
+          <div class="res-values">
+            <span id="res-marble" class="res-amount tabular">0.0</span>
+            <span id="rate-marble" class="res-rate tabular">+0.0/s</span>
+          </div>
+        </div>
+        <div class="res-pill" data-res="favor">
+          <span class="res-dot res-favor">F</span>
+          <div class="res-values">
+            <span id="res-favor" class="res-amount tabular">0.0</span>
+            <span id="rate-favor" class="res-rate tabular">+0.0/s</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-meta">
+        <span id="best-badge" class="badge badge-gold tabular hidden" title="Personal best completion time">Best --:--</span>
+        <span id="elapsed-timer" class="timer tabular" title="Elapsed time">00:00</span>
+        <button id="btn-idle" class="btn btn-ghost" type="button" title="Keep earning resources while this tab is in the background">Idle: On</button>
+        <button id="btn-mute" class="btn btn-ghost" type="button" title="Toggle sound effects">SFX: On</button>
+        <button id="btn-reset" class="btn btn-ghost" type="button" title="Reset current run">Reset</button>
+      </div>
+    </header>
+
+    <!-- Main Single-Screen Workspace -->
+    <main class="workspace">
+      <section class="grid-section" aria-label="3x3 City Grid">
+        <div class="grid-header">
+          <span>3×3 Island of Rhodes</span>
+          <span class="grid-hint">Keys 1–9 select • Click selected tile or Space to Inspire</span>
+        </div>
+        <div id="city-grid" class="city-grid" role="grid"></div>
+        <div class="synergy-legend">
+          <span><i class="legend-swatch swatch-receives"></i> Boosts hovered tile</span>
+          <span><i class="legend-swatch swatch-boosts"></i> Boosted by hovered tile</span>
+          <span><i class="legend-swatch swatch-both"></i> Mutual synergy</span>
+        </div>
+      </section>
+
+      <aside class="sidebar">
+        <!-- Colossus Card -->
+        <section id="colossus-card" class="panel colossus-card" aria-label="Colossus of Rhodes">
+          <div class="panel-header">
+            <h2>Colossus of Rhodes</h2>
+            <span id="wonder-stage-label" class="badge badge-gold tabular">Stage 0 / 3</span>
+          </div>
+          <div class="wonder-layout">
+            <div id="wonder-art" class="wonder-art"></div>
+            <div class="wonder-right">
+              <div id="wonder-pips" class="wonder-pips">
+                <div class="wonder-pip" data-stage="1">1. Pedestal</div>
+                <div class="wonder-pip" data-stage="2">2. Frame</div>
+                <div class="wonder-pip" data-stage="3">3. Crown</div>
+              </div>
+              <div id="wonder-body" class="wonder-body"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Context Tile Inspector -->
+        <section id="tile-inspector" class="panel inspector-card" aria-label="Tile Inspector">
+          <div id="inspector-content" class="inspector-content"></div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Victory Overlay -->
+  <div id="victory-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="victory-title">
+    <div class="modal">
+      <p class="modal-kicker">COLOSSUS COMPLETE</p>
+      <h2 id="victory-title">Victory Over the Aegean</h2>
+      <p id="victory-record-banner" class="record-banner hidden">New Personal Best Time!</p>
+      <p class="modal-sub">The Sun Crown gleams above the harbor of Rhodes.</p>
+      <div class="victory-stats">
+        <div class="stat-box">
+          <span class="stat-label">Completion Time</span>
+          <span id="stat-time" class="stat-value tabular">00:00</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Personal Best</span>
+          <span id="stat-best" class="stat-value tabular">--:--</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Buildings Built</span>
+          <span id="stat-builds" class="stat-value tabular">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Remodels (Demolished)</span>
+          <span id="stat-demolishes" class="stat-value tabular">0</span>
+        </div>
+      </div>
+      <button id="btn-play-again" class="btn btn-primary btn-large" type="button">Play Again</button>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
