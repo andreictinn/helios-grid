@@ -3,10 +3,10 @@ export const EMPTY_TILE_IMG = './assets/empty_tile.jpg';
 export const BUILDING_IMAGES = {
   lumber_camp: './assets/lumber_camp.jpg',
   quarry: './assets/quarry.jpg',
-  temple: './assets/temple.svg',
+  temple: './assets/temple.jpg',
   aqueduct: './assets/aqueduct.jpg',
-  agora: './assets/agora.svg',
-  oracle: './assets/oracle.svg',
+  agora: './assets/agora.jpg',
+  oracle: './assets/oracle.jpg',
 };
 
 export function renderColossusArt(stage) {
